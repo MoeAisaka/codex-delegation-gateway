@@ -11,6 +11,7 @@ import plugin, {
   classifyProgrammingIntent,
   resolvePluginConfig,
   sanitizeOutput,
+  sanitizeString,
 } from "../index.js";
 
 const root = realpathSync(mkdtempSync("/tmp/codex-delegation-plugin-test-"));
@@ -364,6 +365,12 @@ test("sanitizer masks secret fields, tokens, raw process output and canonical re
   assert.equal(output.nested.lowerCaseAssignment, "[REDACTED]");
   assert.equal(output.nested.jwt, "[REDACTED]");
   assert.equal(output.nested.stdout, "[REDACTED_OUTPUT]");
+  assert.equal(
+    sanitizeString("before -----BEGIN RSA PRIVATE KEY-----\nsecret\n-----END RSA PRIVATE KEY----- after"),
+    "before [REDACTED] after",
+  );
+  const repeatedBegins = `${"-----BEGIN ".repeat(10_000)}tail`;
+  assert.equal(sanitizeString(repeatedBegins, repeatedBegins.length).endsWith("tail"), true);
 });
 
 test("the source contains no hashed private OpenClaw dist imports", () => {

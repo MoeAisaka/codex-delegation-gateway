@@ -51,6 +51,24 @@ class ProviderAuthSnapshotTests(unittest.TestCase):
         self.assertEqual(missing["status"], "missing")
         self.assertIsNone(missing["expiresAt"])
 
+    def test_stdout_receipt_excludes_auth_and_quota_details(self):
+        payload = {
+            "schemaVersion": 2,
+            "healthy": True,
+            "source": "codex_app_server",
+            "providerAuth": {"claude-cli": {"password": "do-not-log"}},
+            "codex": {"remainingWeeklyPercent": 75},
+        }
+        receipt = MODULE.stdout_receipt(payload)
+        self.assertEqual(receipt, {
+            "schemaVersion": 2,
+            "healthy": True,
+            "source": "codex_app_server",
+        })
+        encoded = json.dumps(receipt)
+        self.assertNotIn("do-not-log", encoded)
+        self.assertNotIn("remainingWeeklyPercent", encoded)
+
 
 if __name__ == "__main__":
     unittest.main()

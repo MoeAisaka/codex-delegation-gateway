@@ -8,7 +8,7 @@
   },
   "name": "Codex Delegation Gateway",
   "description": "Owner-only, fail-closed capability bridge to the local Codex delegation gateway.",
-  "version": "0.5.2",
+  "version": "0.5.3",
   "contracts": {
     "tools": [
       "codex_delegate_submit",
