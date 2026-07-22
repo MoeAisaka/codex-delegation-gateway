@@ -1,0 +1,239 @@
+{
+  "id": "codex-delegation-gateway",
+  "activation": {
+    "onStartup": true,
+    "onCapabilities": [
+      "hook"
+    ]
+  },
+  "name": "Codex Delegation Gateway",
+  "description": "Owner-only, fail-closed capability bridge to the local Codex delegation gateway.",
+  "version": "0.5.2",
+  "contracts": {
+    "tools": [
+      "codex_delegate_submit",
+      "codex_delegate_status",
+      "codex_delegate_cancel",
+      "codex_delegate_result",
+      "claude_delegate_submit",
+      "claude_delegate_status",
+      "claude_delegate_cancel",
+      "claude_delegate_result"
+      ,"programming_delegate_submit"
+      ,"programming_delegate_status"
+      ,"programming_delegate_cancel"
+      ,"programming_delegate_result"
+    ]
+  },
+  "configSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "enabled": {
+        "type": "boolean",
+        "default": false
+      },
+      "gatewayCliPath": {
+        "type": "string",
+        "minLength": 1
+      },
+      "nodePath": {
+        "type": "string",
+        "minLength": 1
+      },
+      "stateDir": {
+        "type": "string",
+        "minLength": 1
+      },
+      "timeoutMs": {
+        "type": "integer",
+        "minimum": 250,
+        "maximum": 30000,
+        "default": 5000
+      },
+      "maxOutputBytes": {
+        "type": "integer",
+        "minimum": 4096,
+        "maximum": 1048576,
+        "default": 131072
+      },
+      "claude": {
+        "type": "object",
+        "additionalProperties": false,
+        "default": { "enabled": false },
+        "properties": {
+          "enabled": { "type": "boolean", "default": false },
+          "stateDir": { "type": "string", "minLength": 1 },
+          "homeDir": { "type": "string", "minLength": 1 }
+        }
+      },
+      "autoDelegate": {
+        "type": "object",
+        "additionalProperties": false,
+        "default": { "enabled": false },
+        "properties": {
+          "enabled": { "type": "boolean", "default": false },
+          "allowSensitiveDomainCode": { "type": "boolean", "default": false },
+          "quotaFallback": {
+            "type": "object",
+            "additionalProperties": false,
+            "default": { "mainModelTakeover": false },
+            "properties": {
+              "mainModelTakeover": { "type": "boolean", "default": false }
+            }
+          },
+          "allowedLocalRoots": {
+            "type": "array",
+            "maxItems": 100,
+            "default": [],
+            "items": { "type": "string", "minLength": 1, "maxLength": 4096 }
+          },
+          "sessionBindings": {
+            "type": "array",
+            "maxItems": 200,
+            "default": [],
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["sessionKey", "projectId"],
+              "properties": {
+                "sessionKey": { "type": "string", "minLength": 1, "maxLength": 4096 },
+                "projectId": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$" }
+              }
+            }
+          },
+          "workspaceBindings": {
+            "type": "array",
+            "maxItems": 200,
+            "default": [],
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["workspaceDir", "projectId"],
+              "properties": {
+                "workspaceDir": { "type": "string", "minLength": 1, "maxLength": 4096 },
+                "projectId": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$" }
+              }
+            }
+          }
+        }
+      },
+      "dynamicDelegate": {
+        "type": "object",
+        "additionalProperties": false,
+        "default": { "enabled": false },
+        "properties": {
+          "enabled": { "type": "boolean", "default": false },
+          "allowedLocalRoots": { "type": "array", "minItems": 1, "maxItems": 100, "items": { "type": "string", "minLength": 1, "maxLength": 4096 } },
+          "claudeStateDir": { "type": "string", "minLength": 1 },
+          "claudeHomeDir": { "type": "string", "minLength": 1 },
+          "codexQuotaStatePath": { "type": "string", "minLength": 1 },
+          "claudeUsageProbePath": { "type": "string", "minLength": 1 },
+          "registryPath": { "type": "string", "minLength": 1 },
+          "decisionLogPath": { "type": "string", "minLength": 1 },
+          "codexQuotaMaxAgeSeconds": { "type": "integer", "minimum": 30, "maximum": 3600, "default": 180 },
+          "claudeQuotaMaxAgeSeconds": { "type": "integer", "minimum": 300, "maximum": 3600, "default": 1800 }
+          ,"providerAuthMaxAgeSeconds": { "type": "integer", "minimum": 30, "maximum": 3600, "default": 180 }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": { "enabled": { "const": true } },
+              "required": ["enabled"]
+            },
+            "then": {
+              "required": ["allowedLocalRoots", "claudeStateDir", "claudeHomeDir", "codexQuotaStatePath", "claudeUsageProbePath", "registryPath", "decisionLogPath"]
+            }
+          }
+        ]
+      },
+      "allowedProjects": {
+        "type": "array",
+        "maxItems": 100,
+        "default": [],
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "repoPath",
+            "gateProfile",
+            "executionProfile"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"
+            },
+            "repoPath": {
+              "type": "string",
+              "minLength": 1
+            },
+            "executionProfile": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["model", "reasoningEffort", "serviceTier", "fast"],
+              "properties": {
+                "model": { "const": "gpt-5.6-sol" },
+                "reasoningEffort": { "enum": ["xhigh", "max"] },
+                "serviceTier": { "const": "default" },
+                "fast": { "const": false }
+              }
+            },
+            "gateProfile": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["id", "include", "verificationCommands"],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"
+                },
+                "include": {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 100,
+                  "items": { "type": "string", "minLength": 1, "maxLength": 4096 }
+                },
+                "exclude": {
+                  "type": "array",
+                  "maxItems": 100,
+                  "default": [],
+                  "items": { "type": "string", "minLength": 1, "maxLength": 4096 }
+                },
+                "verificationCommands": {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 20,
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["id", "argv"],
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"
+                      },
+                      "argv": {
+                        "type": "array",
+                        "minItems": 1,
+                        "maxItems": 64,
+                        "items": { "type": "string", "minLength": 1, "maxLength": 4096 }
+                      },
+                      "timeoutMs": {
+                        "type": "integer",
+                        "minimum": 50,
+                        "maximum": 3600000,
+                        "default": 600000
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

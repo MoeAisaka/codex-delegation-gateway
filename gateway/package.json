@@ -1,0 +1,27 @@
+{
+  "name": "openclaw-codex-delegation-plugin",
+  "version": "0.5.2",
+  "private": false,
+  "type": "module",
+  "description": "Fail-closed OpenClaw capability bridge for attended programming delegation.",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  },
+  "peerDependencies": {
+    "openclaw": "2026.7.1-2"
+  },
+  "peerDependenciesMeta": {
+    "openclaw": {
+      "optional": true
+    }
+  },
+  "openclaw": {
+    "extensions": [
+      "./index.js"
+    ]
+  },
+  "license": "MIT"
+}

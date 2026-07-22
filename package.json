@@ -1,0 +1,17 @@
+{
+  "name": "openclaw-codex-delegation-gateway",
+  "version": "0.5.2",
+  "private": true,
+  "type": "module",
+  "description": "Fail-closed OpenClaw bridge for capability-aware Codex and Claude programming delegation.",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "npm run test:gateway && npm run test:quota",
+    "test:gateway": "node --test gateway/test/*.test.mjs",
+    "test:quota": "python3 -m unittest discover -s quota-state/tests -p 'test_*.py'",
+    "check": "npm test && python3 -m py_compile quota-state/bin/update-quota-state.py"
+  },
+  "license": "MIT"
+}
