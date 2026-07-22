@@ -1,6 +1,6 @@
 # OpenClaw 集成契约
 
-发布版本：`0.5.2`；动态编程策略：`2026-07-22.coding-delegation.v2.7`。
+发布版本：`0.5.3`；动态编程策略：`2026-07-22.coding-delegation.v2.7`。
 
 该目录是 OpenClaw 到 capability-first 委派网关的薄适配层，不实现队列、租约、worktree、Codex 执行或验收逻辑。OpenClaw 始终是唯一控制面。
 
