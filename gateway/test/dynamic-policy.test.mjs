@@ -267,6 +267,35 @@ test("Claude quota is ineligible unless fresh explicit auth evidence is usable",
   writeQuotaFiles(80, 60);
 });
 
+test("Claude quota accepts bounded expiring and refreshable auth evidence", () => {
+  const now = Date.parse("2026-07-22T08:00:00Z");
+  const writeAuth = (status, expiresAt) => {
+    writeFileSync(codexQuotaPath, JSON.stringify({
+      schemaVersion: 2,
+      checkedAtMs: now,
+      healthy: true,
+      codex: { exhausted: false, remaining5hPercent: 80, remainingWeeklyPercent: 80 },
+      providerAuth: { "claude-cli": { usable: true, status, expiresAt, checkedAtMs: now } },
+    }));
+    writeFileSync(claudeQuotaPath, JSON.stringify({
+      ok: true,
+      fetched_at_epoch: Math.floor(now / 1000),
+      session_used_pct: 20,
+      weekly_all_used_pct: 20,
+    }));
+  };
+
+  writeAuth("expiring", now + 60_000);
+  assert.equal(readQuotaSnapshot(config().dynamicDelegate, now).claude.healthy, true);
+
+  writeAuth("refreshable", now - 1);
+  const refreshable = readQuotaSnapshot(config().dynamicDelegate, now);
+  assert.equal(refreshable.claude.healthy, true);
+  assert.equal(refreshable.claude.auth.status, "refreshable");
+
+  writeQuotaFiles(80, 60);
+});
+
 test("weekly trajectory balance spends surplus from either eligible channel", () => {
   const now = Date.parse("2026-07-22T08:00:00Z");
   const base = {
