@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Refresh the bounded quota snapshot consumed by project-model-router.
 
-The output deliberately excludes the raw app-server payload and all auth data.
+The state file contains only bounded auth facts. Standard output is a smaller
+health receipt and never includes auth material or the raw app-server payload.
 """
 
 from __future__ import annotations
@@ -94,6 +95,15 @@ def read_provider_auth(openclaw: Path, checked_at_ms: int) -> dict:
         }
 
 
+def stdout_receipt(payload: dict) -> dict:
+    """Return a fixed-shape health receipt with no provider or quota details."""
+    return {
+        "schemaVersion": payload.get("schemaVersion"),
+        "healthy": payload.get("healthy") is True,
+        "source": payload.get("source", "unavailable"),
+    }
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--checker", type=Path, default=DEFAULT_CHECKER)
@@ -137,7 +147,7 @@ def main() -> int:
         "providerAuth": provider_auth,
     }
     atomic_write(args.state, payload)
-    print(json.dumps(payload, ensure_ascii=False))
+    print(json.dumps(stdout_receipt(payload), ensure_ascii=False))
     return 0
 
 

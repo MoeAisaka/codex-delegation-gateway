@@ -35,7 +35,6 @@ const SECRET_KEY_PATTERN = /(?:authorization|cookie|credential|password|passwd|p
 const RAW_OUTPUT_KEY_PATTERN = /^(?:diff|patch|stdout|stderr|transcript|environment|env|rawPrompt|raw_prompt)$/i;
 const LOCAL_PATH_KEY_PATTERN = /(?:path|root|directory|dir)$/i;
 const TOKEN_PATTERNS = [
-  /-----BEGIN [^-\r\n]*PRIVATE KEY-----[\s\S]*?-----END [^-\r\n]*PRIVATE KEY-----/g,
   /\b(?:sk|glpat|xox[baprs])-[-_A-Za-z0-9]{12,}\b/g,
   /\b(?:ghp|gho|ghu|ghs|github_pat)_[-_A-Za-z0-9]{12,}\b/g,
   /\bAKIA[A-Z0-9]{16}\b/g,
@@ -44,6 +43,37 @@ const TOKEN_PATTERNS = [
   /\b[A-Z][A-Z0-9_]*(?:TOKEN|SECRET|PASSWORD|API_KEY)\s*=\s*[^\s,;]+/g,
   /\b(?:authorization|cookie|credential|password|passwd|secret|token|api[_-]?key|access[_-]?key)\s*[:=]\s*["']?[^"'\s,;]+["']?/gi,
 ];
+
+function redactPrivateKeyBlocks(value) {
+  const beginPrefix = "-----BEGIN ";
+  const keySuffix = "PRIVATE KEY-----";
+  let cursor = 0;
+  let output = "";
+  while (cursor < value.length) {
+    const begin = value.indexOf(beginPrefix, cursor);
+    if (begin === -1) return output + value.slice(cursor);
+    const labelStart = begin + beginPrefix.length;
+    const boundedHeader = value.slice(labelStart, labelStart + 48 + keySuffix.length);
+    const relativeSuffix = boundedHeader.indexOf(keySuffix);
+    const suffix = relativeSuffix === -1 ? -1 : labelStart + relativeSuffix;
+    const rawAlgorithm = suffix === -1 ? "" : value.slice(labelStart, suffix).trim();
+    const validAlgorithm = suffix !== -1
+      && rawAlgorithm.length <= 48
+      && [...rawAlgorithm].every((character) => character === " " || (character >= "A" && character <= "Z") || (character >= "0" && character <= "9"));
+    if (!validAlgorithm) {
+      const next = labelStart;
+      output += value.slice(cursor, next);
+      cursor = next;
+      continue;
+    }
+    const endMarker = `-----END ${rawAlgorithm ? `${rawAlgorithm} ` : ""}${keySuffix}`;
+    const end = value.indexOf(endMarker, suffix + keySuffix.length);
+    output += `${value.slice(cursor, begin)}[REDACTED]`;
+    if (end === -1) return output;
+    cursor = end + endMarker.length;
+  }
+  return output;
+}
 
 const PROGRAMMING_ACTION_PATTERN = /(?:\b(?:implement|develop|code|debug|fix|refactor|test|review|audit|patch|build|add|create|update|upgrade|enable|integrate|optimize|remove|replace|migrate)\b|(?:实现|开发|编程|写代码|改代码|修改|修复|调试|诊断|排查|定位|重构|测试|补测试|写测试|审查|审计|检查|新增|添加|加个?|升级|启用|开启|接入|处理|优化|调整|删除|移除|替换|迁移|搭建))/i;
 const PROGRAMMING_OBJECT_PATTERN = /(?:\b(?:code|source|repo(?:sitory)?|function|class|module|api|cli|sdk|bug|logic|handler|script|test|flow|config(?:uration)?|typescript|javascript|python|golang|rust|swift|java|html|css|sql)\b|(?:代码|源码|仓库|函数|类|模块|接口|逻辑|处理器|脚本|流程|配置|程序|编译|单元测试|集成测试))/i;
@@ -577,7 +607,7 @@ export function invokeGatewayCli(config, action, request) {
 }
 
 export function sanitizeString(value, limit = 8000) {
-  let text = String(value ?? "");
+  let text = redactPrivateKeyBlocks(String(value ?? ""));
   for (const pattern of TOKEN_PATTERNS) text = text.replace(pattern, "[REDACTED]");
   return text.slice(0, limit);
 }
