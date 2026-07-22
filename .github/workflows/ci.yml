@@ -21,4 +21,10 @@ jobs:
         with:
           python-version: '3.12'
       - run: npm ci
+      - name: Fetch the frozen OpenClaw SDK contract
+        shell: bash
+        run: |
+          sdk_root="$RUNNER_TEMP/openclaw-sdk-root"
+          npm install --prefix "$sdk_root" --ignore-scripts --no-audit --no-fund openclaw@2026.7.1-2
+          echo "OPENCLAW_PACKAGE_ROOT=$sdk_root/node_modules/openclaw" >> "$GITHUB_ENV"
       - run: npm run check
