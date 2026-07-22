@@ -51,6 +51,39 @@ class ProviderAuthSnapshotTests(unittest.TestCase):
         self.assertEqual(missing["status"], "missing")
         self.assertIsNone(missing["expiresAt"])
 
+    def test_expiring_access_is_usable_only_until_expiry_without_refresh_attestation(self):
+        now = 1_800_000_000_000
+        expiring = MODULE.provider_auth_snapshot({
+            "auth": {"oauth": {"providers": [{
+                "provider": "claude-cli", "status": "expiring", "expiresAt": now + 60_000,
+            }]}}
+        }, "claude-cli", now)
+        self.assertTrue(expiring["usable"])
+        self.assertEqual(expiring["status"], "expiring")
+
+    def test_refreshable_catalog_attestation_survives_expired_access_without_secrets(self):
+        now = 1_800_000_000_000
+        report = {"auth": {"oauth": {"providers": [{
+            "provider": "claude-cli", "status": "expired", "expiresAt": now - 1,
+        }]}}}
+        catalog = {"models": [
+            {"key": "anthropic/claude-sonnet-4-6", "available": True, "credential": "secret-a"},
+            {"key": "anthropic/claude-opus-4-8", "available": True, "credential": "secret-b"},
+        ]}
+        refreshable = MODULE.provider_auth_snapshot(report, "claude-cli", now, catalog=catalog)
+        self.assertTrue(refreshable["usable"])
+        self.assertEqual(refreshable["status"], "refreshable")
+        self.assertEqual(set(refreshable), {"usable", "status", "expiresAt", "checkedAtMs"})
+        encoded = json.dumps(refreshable)
+        self.assertNotIn("secret-a", encoded)
+        self.assertNotIn("secret-b", encoded)
+
+        incomplete = MODULE.provider_auth_snapshot(report, "claude-cli", now, catalog={"models": [
+            {"key": "anthropic/claude-sonnet-4-6", "available": True},
+        ]})
+        self.assertFalse(incomplete["usable"])
+        self.assertEqual(incomplete["status"], "expired")
+
     def test_stdout_receipt_excludes_auth_and_quota_details(self):
         payload = {
             "schemaVersion": 2,

@@ -12,7 +12,7 @@ The repository contains two bounded components:
 - OpenClaw remains the only task control plane.
 - Fable is excluded from the programming executor pool.
 - High-risk work is Codex `max` or wait; it never falls through to Claude.
-- Claude is eligible only when both quota and official provider-auth evidence are fresh and usable.
+- Claude is eligible only when both quota and official provider-auth evidence are fresh and usable; refreshable OAuth is accepted only through a complete bounded logical-model availability attestation.
 - The final 10% of a quota window is protected from reset-time and balancing incentives.
 - A reset within six hours has priority over weekly balancing.
 - Weekly balancing follows a seven-day linear burn trajectory ending at a 10% reserve, with a five-point hysteresis band.

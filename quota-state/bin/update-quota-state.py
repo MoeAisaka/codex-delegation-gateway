@@ -21,6 +21,10 @@ HOME = Path.home()
 DEFAULT_CHECKER = HOME / ".openclaw" / "workspace" / "scripts" / "check_codex_quota.py"
 DEFAULT_STATE = HOME / ".openclaw" / "model-router" / "quota-state.json"
 DEFAULT_OPENCLAW = Path(shutil.which("openclaw") or "/opt/homebrew/bin/openclaw")
+CLAUDE_REQUIRED_LOGICAL_MODELS = (
+    "anthropic/claude-sonnet-4-6",
+    "anthropic/claude-opus-4-8",
+)
 
 
 def atomic_write(path: Path, payload: dict) -> None:
@@ -56,7 +60,26 @@ def pool_snapshot(parsed: dict, prefix: str, *, reached_type: str | None = None)
     }
 
 
-def provider_auth_snapshot(report: dict, provider: str, checked_at_ms: int) -> dict:
+def catalog_attests_refreshable(catalog: dict, required_models: tuple[str, ...]) -> bool:
+    """Accept only a complete, bounded availability attestation for known logical models."""
+    models = catalog.get("models") if isinstance(catalog, dict) else None
+    if not isinstance(models, list):
+        return False
+    availability = {
+        item.get("key"): item.get("available") is True
+        for item in models
+        if isinstance(item, dict) and isinstance(item.get("key"), str)
+    }
+    return bool(required_models) and all(availability.get(model) is True for model in required_models)
+
+
+def provider_auth_snapshot(
+    report: dict,
+    provider: str,
+    checked_at_ms: int,
+    *,
+    catalog: dict | None = None,
+) -> dict:
     """Project official model status into a bounded, identity-free auth fact."""
     providers = (((report.get("auth") or {}).get("oauth") or {}).get("providers") or [])
     row = next((item for item in providers if isinstance(item, dict) and item.get("provider") == provider), None)
@@ -64,7 +87,13 @@ def provider_auth_snapshot(report: dict, provider: str, checked_at_ms: int) -> d
     expires_at = row.get("expiresAt") if isinstance(row, dict) else None
     if not isinstance(expires_at, (int, float)):
         expires_at = None
-    usable = status == "ok" and (expires_at is None or expires_at > checked_at_ms)
+    unexpired = expires_at is None or expires_at > checked_at_ms
+    refreshable = provider == "claude-cli" and catalog_attests_refreshable(
+        catalog or {}, CLAUDE_REQUIRED_LOGICAL_MODELS
+    )
+    if refreshable and status in {"expiring", "expired"}:
+        status = "refreshable"
+    usable = (status == "ok" and unexpired) or (status == "expiring" and unexpired) or status == "refreshable"
     return {
         "usable": usable,
         "status": status,
@@ -85,7 +114,15 @@ def read_provider_auth(openclaw: Path, checked_at_ms: int) -> dict:
         if result.returncode != 0:
             raise RuntimeError("model_status_failed")
         report = json.loads(result.stdout)
-        return provider_auth_snapshot(report, "claude-cli", checked_at_ms)
+        catalog_result = subprocess.run(
+            [str(openclaw), "models", "list", "--json"],
+            capture_output=True,
+            text=True,
+            timeout=45,
+            check=False,
+        )
+        catalog = json.loads(catalog_result.stdout) if catalog_result.returncode == 0 else {}
+        return provider_auth_snapshot(report, "claude-cli", checked_at_ms, catalog=catalog)
     except (OSError, RuntimeError, subprocess.TimeoutExpired, json.JSONDecodeError):
         return {
             "usable": False,

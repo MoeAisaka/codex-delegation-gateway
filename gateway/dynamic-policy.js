@@ -181,9 +181,11 @@ function readProviderAuth(path, provider, nowMs, maxAgeSeconds = 180) {
   const checkedAtMs = numberOrNull(row?.checkedAtMs);
   const fresh = checkedAtMs !== null && nowMs >= checkedAtMs && nowMs - checkedAtMs <= maxAgeSeconds * 1000;
   const expiresAtMs = timestampMsOrNull(row?.expiresAt);
-  const unexpired = expiresAtMs === null || expiresAtMs > nowMs;
+  const refreshable = row?.status === "refreshable";
+  const acceptedStatus = row?.status === "ok" || row?.status === "expiring" || refreshable;
+  const unexpired = refreshable || expiresAtMs === null || expiresAtMs > nowMs;
   return Object.freeze({
-    usable: row?.usable === true && row?.status === "ok" && fresh && unexpired,
+    usable: row?.usable === true && acceptedStatus && fresh && unexpired,
     fresh,
     status: typeof row?.status === "string" ? row.status : "missing",
     expiresAtMs,

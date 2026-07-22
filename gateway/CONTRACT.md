@@ -1,12 +1,12 @@
 # OpenClaw 集成契约
 
-发布版本：`0.5.3`；动态编程策略：`2026-07-22.coding-delegation.v2.7`。
+发布版本：`0.5.4`；动态编程策略：`2026-07-22.coding-delegation.v2.7`。
 
 该目录是 OpenClaw 到 capability-first 委派网关的薄适配层，不实现队列、租约、worktree、Codex 执行或验收逻辑。OpenClaw 始终是唯一控制面。
 
 ## 动态额度与鉴权门禁
 
-- Claude 候选必须同时具备新鲜额度证据和 `openclaw models status --json` 投影出的新鲜、可用鉴权证据；缺失、过期、错误或超时均 fail-closed。
+- Claude 候选必须同时具备新鲜额度证据和新鲜、可用鉴权证据。尚未过期的 `ok/expiring` access token 可用；access token 已过期时，只有 `openclaw models list --json` 同时确认 Sonnet 与 Opus 逻辑型号可用，才投影为 `refreshable`。目录证据缺失、不完整、错误或超时均 fail-closed。
 - 鉴权快照只保存 `usable/status/expiresAt/checkedAtMs`，不保存 profile ID、标签、邮箱、token、原始响应或凭证内容。
 - 安全、工具、风险、10%保留线与6小时重置优先均高于周额度均衡；高风险仍仅允许 Codex Sol `max` 或等待，Fable 永不进入编程候选。
 - 周额度均衡采用7天线性目标轨迹，目标从100%递减到10%保留线；仅双方证据完整且周盈余差达到5个百分点时，优先消耗周额度盈余更高的渠道。差值不足或证据不完整时沿用任务复杂度与默认执行器逻辑，避免频繁抖动。
